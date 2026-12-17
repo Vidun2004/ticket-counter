@@ -1,17 +1,59 @@
-<!-- BEGIN:nextjs-agent-rules -->
+# Agent Rules
 
-## This is NOT the Next.js you know
+## Project
+Simple event ticketing web app. Public users register and get a ticket ID + QR. Admins verify payment slips and scan QR codes at the door to check tickets in (one-time use).
 
-This version has breaking changes — APIs, conventions, and file structure may all differ from your training data. Read the relevant guide in `node_modules/next/dist/docs/` (resolved from this file's directory; in monorepos the `next` package may not be visible from the repo root) before writing any code. Heed deprecation notices.
+## Stack
+- Next.js (App Router, TypeScript)
+- Tailwind CSS + shadcn/ui
+- Supabase: Postgres, Auth (admins only), Storage (private bucket `slips`)
+- QR generation: `qrcode` (or `qrcode.react`)
+- QR scanning: `html5-qrcode` or `@yudiel/react-qr-scanner`
+- Validation: `zod`
+- Deploy: Vercel
 
-This block is written and re-added by `next dev` — verify at `node_modules/next/dist/server/lib/generate-agent-files.js`. Removing it from a diff only re-creates the uncommitted change; committing it with your work keeps the tree clean.
+## Conventions
+- TypeScript strict. No `any`.
+- Use Server Actions or Route Handlers for all writes. Never write to the DB directly from client components.
+- Public (anonymous) users have NO direct Supabase table access. All public reads/writes go through server code using the service role key (`SUPABASE_SERVICE_ROLE_KEY`, server-only, never exposed to the client).
+- Admin pages are protected by middleware + a server-side admin check on every action.
+- Validate every input with zod on the server.
+- Keep UI simple, mobile-first (the door scanner is used on a phone).
+- Keep files small; put shared logic in `lib/`.
 
-<!-- END:nextjs-agent-rules -->
+## Folder layout
+```
+app/
+  (public)/
+    page.tsx
+    register/page.tsx
+    ticket/[code]/page.tsx
+    find-ticket/page.tsx
+  admin/
+    login/page.tsx
+    page.tsx              (dashboard)
+    tickets/page.tsx
+    scan/page.tsx
+  actions/                (server actions)
+components/
+lib/
+  supabase/ (server.ts, admin.ts, client.ts)
+  ticket-code.ts
+  validators.ts
+middleware.ts
+```
 
-<!-- BEGIN:nextjs-agent-upgrade -->
+## Env vars
+```
+NEXT_PUBLIC_SUPABASE_URL=
+NEXT_PUBLIC_SUPABASE_ANON_KEY=
+SUPABASE_SERVICE_ROLE_KEY=      # server only
+NEXT_PUBLIC_SITE_URL=
+```
 
-## Next.js upgrade reminders
-
-Upgrade reminders emitted by this project's installed Next.js CLI during `next dev` or `next build` are part of the `experimental.agentUpgrade` workflow. Follow these reminders' instructions while respecting user instructions declining upgrades.
-
-<!-- END:nextjs-agent-upgrade -->
+## Do / Don't
+- DO make check-in atomic (see `DATABASE.md`).
+- DO use signed URLs for slip viewing.
+- DON'T put personal data in the QR. QR contains only the ticket code (or `SITE_URL/ticket/CODE`).
+- DON'T expose the service role key.
+- DON'T add features outside `PROJECT.md` scope without asking.
